@@ -1,0 +1,6 @@
+{
+  "name": "Dental Appointment & Patient Analysis System",
+  "description": "A comprehensive dental clinic management and patient analysis system with appointments, electronic dental records, follow-up tracking, and administrative analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
