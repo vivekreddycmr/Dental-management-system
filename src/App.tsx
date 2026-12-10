@@ -72,6 +72,32 @@ const STORAGE_KEYS = {
   adminProfile: 'dentalcare_admin_profile',
 };
 
+const CLINICAL_STORAGE_KEYS = [
+  STORAGE_KEYS.patients,
+  STORAGE_KEYS.appointments,
+  STORAGE_KEYS.visits,
+  STORAGE_KEYS.treatments,
+  STORAGE_KEYS.prescriptions,
+  STORAGE_KEYS.followups,
+  STORAGE_KEYS.payments,
+];
+
+const DEMO_SEED_VERSION_KEY = 'dentalcare_indian_demo_v1';
+
+function ensureIndianDemoSeedOnce() {
+  try {
+    if (window.localStorage.getItem(DEMO_SEED_VERSION_KEY) !== '1') {
+      CLINICAL_STORAGE_KEYS.forEach((k) => window.localStorage.removeItem(k));
+      window.localStorage.removeItem(STORAGE_KEYS.dentists);
+      window.localStorage.setItem(DEMO_SEED_VERSION_KEY, '1');
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+ensureIndianDemoSeedOnce();
+
 const DEFAULT_ADMIN_USER: ActiveUser = {
   id: 'admin',
   name: 'Dr. Aris Thorne',
@@ -160,7 +186,6 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<
     | 'overview'
     | 'schedule'
-    | 'calendar'
     | 'recalls'
     | 'revenue-analytics'
     | 'patient-analytics'
@@ -391,6 +416,63 @@ export default function App() {
     });
   };
 
+  // Handler: Complete a treatment procedure and immediately record a Paid payment
+  const handleCompleteTreatmentPayment = (
+    treatmentId: number,
+    paymentMethod: 'UPI' | 'Card' | 'Cash' | 'Bank Transfer'
+  ) => {
+    const targetTreatment = treatments.find((t) => t.id === treatmentId);
+    if (!targetTreatment) return;
+
+    const alreadyPaid =
+      targetTreatment.paymentStatus === 'Paid' ||
+      payments.some((p) => p.treatmentId === treatmentId && p.status === 'Paid');
+    if (alreadyPaid) return;
+
+    const linkedVisit = visits.find((v) => v.id === targetTreatment.visitId);
+    const patientId = linkedVisit?.patientId || 0;
+
+    setTreatments((prev) => {
+      const nextTreatments = prev.map((t) =>
+        t.id === treatmentId
+          ? {
+              ...t,
+              status: 'Completed' as const,
+              paymentStatus: 'Paid' as const,
+              paymentMethod,
+            }
+          : t
+      );
+      try {
+        window.localStorage.setItem(STORAGE_KEYS.treatments, JSON.stringify(nextTreatments));
+      } catch {
+        // Ignore storage errors
+      }
+      return nextTreatments;
+    });
+
+    setPayments((prev) => {
+      const nextId = prev.length > 0 ? Math.max(...prev.map((p) => p.id)) + 1 : 1;
+      const newPayment: Payment = {
+        id: nextId,
+        patientId,
+        visitId: targetTreatment.visitId,
+        treatmentId: targetTreatment.id,
+        amount: targetTreatment.cost,
+        method: paymentMethod,
+        status: 'Paid',
+        paymentDate: todayDateStr,
+      };
+      const nextPayments = [newPayment, ...prev];
+      try {
+        window.localStorage.setItem(STORAGE_KEYS.payments, JSON.stringify(nextPayments));
+      } catch {
+        // Ignore storage errors
+      }
+      return nextPayments;
+    });
+  };
+
   // Handler: Add attending doctor (returns created Dentist for immediate sign-in)
   const handleAddDoctor = (doctorData: Omit<Dentist, 'id'>): Dentist => {
     const nextId = dentists.length > 0 ? Math.max(...dentists.map((d) => d.id)) + 1 : 1;
@@ -473,10 +555,9 @@ export default function App() {
     }
   };
 
-  // Handler: Reset all clinical data back to clean blank state
+  // Handler: Reset all patient/clinical demo data back to blank state (keeping dentist profiles intact)
   const handleResetAllData = () => {
     setPatients([]);
-    setDentists(INITIAL_DENTISTS);
     setAppointments([]);
     setVisits([]);
     setTreatments([]);
@@ -487,16 +568,34 @@ export default function App() {
     setSelectedAppointment(null);
     setSelectedFollowup(null);
     try {
-      [
-        STORAGE_KEYS.patients,
-        STORAGE_KEYS.dentists,
-        STORAGE_KEYS.appointments,
-        STORAGE_KEYS.visits,
-        STORAGE_KEYS.treatments,
-        STORAGE_KEYS.prescriptions,
-        STORAGE_KEYS.followups,
-        STORAGE_KEYS.payments,
-      ].forEach((k) => window.localStorage.removeItem(k));
+      CLINICAL_STORAGE_KEYS.forEach((k) => window.localStorage.setItem(k, JSON.stringify([])));
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
+  // Handler: Load realistic Indian dental clinic sample dataset across all modules
+  const handleLoadSampleData = () => {
+    setDentists(INITIAL_DENTISTS);
+    setPatients(INITIAL_PATIENTS);
+    setAppointments(INITIAL_APPOINTMENTS);
+    setVisits(INITIAL_VISITS);
+    setTreatments(INITIAL_TREATMENTS);
+    setPrescriptions(INITIAL_PRESCRIPTIONS);
+    setFollowups(INITIAL_FOLLOWUPS);
+    setPayments(INITIAL_PAYMENTS);
+    setSelectedPatient(null);
+    setSelectedAppointment(null);
+    setSelectedFollowup(null);
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.dentists, JSON.stringify(INITIAL_DENTISTS));
+      window.localStorage.setItem(STORAGE_KEYS.patients, JSON.stringify(INITIAL_PATIENTS));
+      window.localStorage.setItem(STORAGE_KEYS.appointments, JSON.stringify(INITIAL_APPOINTMENTS));
+      window.localStorage.setItem(STORAGE_KEYS.visits, JSON.stringify(INITIAL_VISITS));
+      window.localStorage.setItem(STORAGE_KEYS.treatments, JSON.stringify(INITIAL_TREATMENTS));
+      window.localStorage.setItem(STORAGE_KEYS.prescriptions, JSON.stringify(INITIAL_PRESCRIPTIONS));
+      window.localStorage.setItem(STORAGE_KEYS.followups, JSON.stringify(INITIAL_FOLLOWUPS));
+      window.localStorage.setItem(STORAGE_KEYS.payments, JSON.stringify(INITIAL_PAYMENTS));
     } catch {
       // Ignore storage errors
     }
@@ -573,7 +672,6 @@ export default function App() {
   const currentNavView = useMemo((): NavView => {
     if (activeTab === 'overview') return 'overview';
     if (activeTab === 'schedule') return 'appointments';
-    if (activeTab === 'calendar') return 'calendar';
     if (activeTab === 'recalls') return 'followups';
     if (activeTab === 'revenue-analytics') return 'analytics';
     if (activeTab === 'patient-analytics') return 'patients';
@@ -590,7 +688,6 @@ export default function App() {
     if (view === 'overview') setActiveTab('overview');
     else if (view === 'patients') setActiveTab('patient-analytics');
     else if (view === 'appointments') setActiveTab('schedule');
-    else if (view === 'calendar') setActiveTab('calendar');
     else if (view === 'dentists') setActiveTab('dentists');
     else if (view === 'visits') setActiveTab('visits');
     else if (view === 'treatments') setActiveTab('treatments');
@@ -601,19 +698,6 @@ export default function App() {
     else if (view === 'settings') setShowSettingsModal(true);
     else if (view === 'profile') setShowProfileModal(true);
   };
-
-  // Top navigation tabs
-  const topTabs = [
-    { id: 'overview', label: 'Clinic Overview' },
-    { id: 'schedule', label: "Today's Schedule", count: todayAppointments.length },
-    {
-      id: 'recalls',
-      label: 'Recall Alerts',
-      count: overdueFollowups.length > 0 ? overdueFollowups.length : undefined,
-    },
-    { id: 'revenue-analytics', label: 'Revenue Analytics' },
-    { id: 'patient-analytics', label: 'Patient Analytics' },
-  ];
 
   if (!currentUser) {
     return (
@@ -649,7 +733,7 @@ export default function App() {
               ? `${selectedPatient.firstName} ${selectedPatient.lastName}`
               : activeTab === 'overview'
               ? 'Clinic Overview'
-              : activeTab === 'schedule' || activeTab === 'calendar'
+              : activeTab === 'schedule'
               ? "Operatory Schedule & Appointments"
               : activeTab === 'recalls'
               ? 'Recall Alerts & Triage'
@@ -680,8 +764,6 @@ export default function App() {
               : [{ label: 'Dashboard' }, { label: 'DentalCare Pro' }]
           }
           onBack={selectedPatient ? () => setSelectedPatient(null) : undefined}
-          tabs={!selectedPatient ? topTabs : undefined}
-          activeTabId={activeTab}
           onTabChange={(tabId) => {
             setSelectedPatient(null);
             setActiveTab(tabId as any);
@@ -734,6 +816,7 @@ export default function App() {
               treatments={treatments}
               prescriptions={prescriptions}
               followups={followups}
+              payments={payments}
               todayDateStr={todayDateStr}
               onBack={() => setSelectedPatient(null)}
               onUpdateAppointmentStatus={handleUpdateAppointmentStatus}
@@ -744,6 +827,7 @@ export default function App() {
               onAddTreatment={handleAddTreatment}
               onAddPrescription={handleAddPrescription}
               onAddFollowup={handleAddFollowup}
+              onCompleteTreatmentPayment={handleCompleteTreatmentPayment}
             />
           ) : activeTab === 'overview' ? (
             /* ======================================================== */
@@ -845,7 +929,7 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* Metric 4: Monthly Net Revenue */}
+                {/* Metric 4: Total Settled Revenue */}
                 <div
                   id="stat-revenue-card"
                   onClick={() => setActiveTab('revenue-analytics')}
@@ -856,7 +940,7 @@ export default function App() {
                       <div className="h-8 w-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
                         <DollarSign className="w-4 h-4" />
                       </div>
-                      <span className="font-semibold text-slate-700">Settled Revenue</span>
+                      <span className="font-semibold text-slate-700">Total Settled Revenue</span>
                     </div>
                     <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-100">
                       {paidPayments.length} paid
@@ -1213,7 +1297,7 @@ export default function App() {
                 </div>
               </div>
             </div>
-          ) : activeTab === 'schedule' || activeTab === 'calendar' ? (
+          ) : activeTab === 'schedule' ? (
             /* VIEW 2: TODAY'S SCHEDULE & QUEUE MANAGEMENT */
             <ScheduleView
               appointments={appointments}
@@ -1222,7 +1306,7 @@ export default function App() {
               onUpdateStatus={handleUpdateAppointmentStatus}
               onSelectAppointment={(appt) => setSelectedAppointment(appt)}
               onSelectPatient={(pat) => setSelectedPatient(pat)}
-              initialDateFilter={activeTab === 'calendar' ? 'all' : 'today'}
+              initialDateFilter="today"
               onAddAppointment={handleAddAppointment}
               onOpenAddPatient={() => setShowAddPatientModal(true)}
             />
@@ -1281,9 +1365,11 @@ export default function App() {
               visits={visits}
               patients={patients}
               dentists={dentists}
+              payments={payments}
               todayDateStr={todayDateStr}
               onSelectPatient={(pat) => setSelectedPatient(pat)}
               onAddTreatment={handleAddTreatment}
+              onCompleteTreatmentPayment={handleCompleteTreatmentPayment}
               onOpenAddPatient={() => setShowAddPatientModal(true)}
             />
           ) : activeTab === 'prescriptions' ? (
@@ -1413,6 +1499,7 @@ export default function App() {
         <SettingsModal
           onClose={() => setShowSettingsModal(false)}
           onResetAllData={handleResetAllData}
+          onLoadSampleData={handleLoadSampleData}
           totalClinicalRecords={
             patients.length +
             appointments.length +

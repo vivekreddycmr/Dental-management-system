@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Treatment, TreatmentCategory, Visit, Patient, Dentist } from '../types';
+import { Treatment, TreatmentCategory, Visit, Patient, Dentist, Payment } from '../types';
 import { Activity, Search, CheckCircle2, Clock, Plus, X, UserPlus } from 'lucide-react';
 
 interface TreatmentsViewProps {
@@ -7,11 +7,16 @@ interface TreatmentsViewProps {
   visits: Visit[];
   patients: Patient[];
   dentists?: Dentist[];
+  payments?: Payment[];
   todayDateStr?: string;
   onSelectPatient?: (patient: Patient) => void;
   onAddTreatment?: (
     treatment: Omit<Treatment, 'id'>,
     fallbackPatientInfo?: { patientId: number; dentistId: number }
+  ) => void;
+  onCompleteTreatmentPayment?: (
+    treatmentId: number,
+    paymentMethod: 'UPI' | 'Card' | 'Cash' | 'Bank Transfer'
   ) => void;
   onOpenAddPatient?: () => void;
 }
@@ -21,13 +26,17 @@ export const TreatmentsView: React.FC<TreatmentsViewProps> = ({
   visits,
   patients,
   dentists = [],
+  payments = [],
   todayDateStr = '2026-09-11',
   onSelectPatient,
   onAddTreatment,
+  onCompleteTreatmentPayment,
   onOpenAddPatient,
 }) => {
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [settlingTreatmentId, setSettlingTreatmentId] = useState<number | null>(null);
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<'UPI' | 'Card' | 'Cash' | 'Bank Transfer'>('UPI');
 
   // Modal state
   const [showAddModal, setShowAddModal] = useState(false);
@@ -150,13 +159,23 @@ export const TreatmentsView: React.FC<TreatmentsViewProps> = ({
           {filtered.map((t) => {
             const visit = visits.find((v) => v.id === t.visitId);
             const patient = visit ? patients.find((p) => p.id === visit.patientId) : undefined;
+            const linkedPayment = payments.find(
+              (p) => p.treatmentId === t.id && p.status === 'Paid'
+            );
+            const isPaid = t.paymentStatus === 'Paid' || Boolean(linkedPayment);
+            const paidMethod = t.paymentMethod || linkedPayment?.method;
+            const isSettling = settlingTreatmentId === t.id;
+            const canCompleteAndPay =
+              (t.status === 'In Progress' || t.status === 'Pending') &&
+              !isPaid &&
+              Boolean(onCompleteTreatmentPayment);
 
             return (
               <div
                 key={t.id}
                 className="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-xs space-y-3"
               >
-                <div className="flex items-start justify-between">
+                <div className="flex items-start justify-between gap-2">
                   <div>
                     <h3 className="text-sm font-bold text-slate-900">{t.name}</h3>
                     <div className="flex items-center space-x-2 text-xs text-slate-400 mt-0.5">
@@ -171,28 +190,100 @@ export const TreatmentsView: React.FC<TreatmentsViewProps> = ({
                       )}
                     </div>
                   </div>
-                  <span className="text-base font-black text-slate-900">₹{t.cost.toLocaleString()}</span>
+                  <span className="text-base font-black text-slate-900 tabular-nums shrink-0">
+                    ₹{t.cost.toLocaleString()}
+                  </span>
                 </div>
 
                 <p className="text-xs text-slate-600 leading-relaxed">{t.description}</p>
 
-                <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
+                <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span className="px-2.5 py-0.5 rounded-full font-bold bg-sky-50 text-sky-700 border border-sky-200 text-[10px]">
                     {t.category}
                   </span>
-                  <span
-                    className={`flex items-center space-x-1 font-bold ${
-                      t.status === 'Completed' ? 'text-emerald-600' : 'text-blue-600'
-                    }`}
-                  >
-                    {t.status === 'Completed' ? (
-                      <CheckCircle2 className="w-3.5 h-3.5" />
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {t.status === 'Completed' && isPaid ? (
+                      <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px]">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>Completed • Paid ({paidMethod || 'Paid'})</span>
+                      </span>
                     ) : (
-                      <Clock className="w-3.5 h-3.5" />
+                      <span
+                        className={`inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full font-bold text-[11px] ${
+                          t.status === 'Completed'
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            : t.status === 'Pending'
+                            ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                            : 'bg-sky-50 text-blue-700 border border-sky-200'
+                        }`}
+                      >
+                        {t.status === 'Completed' ? (
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                        ) : (
+                          <Clock className="w-3.5 h-3.5" />
+                        )}
+                        <span>{t.status}</span>
+                      </span>
                     )}
-                    <span>{t.status}</span>
-                  </span>
+
+                    {canCompleteAndPay && !isSettling && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedPaymentMethod('UPI');
+                          setSettlingTreatmentId(t.id);
+                        }}
+                        className="px-3 py-1 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        Complete &amp; Mark Paid
+                      </button>
+                    )}
+                  </div>
                 </div>
+
+                {isSettling && onCompleteTreatmentPayment && (
+                  <div className="pt-3 border-t border-slate-100 space-y-2.5 animate-in fade-in duration-150">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                        Select Payment Method
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setSettlingTreatmentId(null)}
+                        className="text-[11px] font-semibold text-slate-400 hover:text-slate-700 cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                      {(['UPI', 'Card', 'Cash', 'Bank Transfer'] as const).map((method) => (
+                        <button
+                          key={method}
+                          type="button"
+                          onClick={() => setSelectedPaymentMethod(method)}
+                          className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold transition-colors cursor-pointer truncate ${
+                            selectedPaymentMethod === method
+                              ? 'bg-slate-900 text-white shadow-2xs'
+                              : 'bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100'
+                          }`}
+                        >
+                          {method}
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onCompleteTreatmentPayment(t.id, selectedPaymentMethod);
+                        setSettlingTreatmentId(null);
+                      }}
+                      className="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer tabular-nums"
+                    >
+                      Confirm ₹{t.cost.toLocaleString()} Payment
+                    </button>
+                  </div>
+                )}
               </div>
             );
           })}
@@ -339,7 +430,7 @@ export const TreatmentsView: React.FC<TreatmentsViewProps> = ({
                     <input
                       type="number"
                       min="0"
-                      step="50"
+                      step="1"
                       required
                       value={cost}
                       onChange={(e) => setCost(e.target.value)}

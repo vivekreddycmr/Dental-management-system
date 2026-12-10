@@ -76,6 +76,8 @@ export interface Treatment {
   cost: number;
   status: 'In Progress' | 'Completed' | 'Pending';
   treatmentDate: string;
+  paymentStatus?: 'Paid' | 'Pending';
+  paymentMethod?: PaymentMethod;
 }
 
 export interface Prescription {
@@ -100,13 +102,14 @@ export interface Followup {
   notes: string;
 }
 
-export type PaymentMethod = 'UPI' | 'Card' | 'Cash' | 'Net Banking';
+export type PaymentMethod = 'UPI' | 'Card' | 'Cash' | 'Bank Transfer' | 'Net Banking';
 export type PaymentStatus = 'Paid' | 'Pending' | 'Cancelled' | 'Refunded';
 
 export interface Payment {
   id: number;
   patientId: number;
   visitId: number;
+  treatmentId?: number;
   amount: number;
   method: PaymentMethod;
   status: PaymentStatus;

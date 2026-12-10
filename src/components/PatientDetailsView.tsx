@@ -9,6 +9,7 @@ import {
   Followup,
   Dentist,
   AppointmentStatus,
+  Payment,
 } from '../types';
 import { AppointmentStatusActionGroup } from './AppointmentStatusActionGroup';
 import {
@@ -26,7 +27,6 @@ import {
   Sparkles,
   Shield,
   Stethoscope,
-  Smile,
   Pill,
   Download,
   Eye,
@@ -55,6 +55,7 @@ interface PatientDetailsViewProps {
   treatments: Treatment[];
   prescriptions: Prescription[];
   followups: Followup[];
+  payments?: Payment[];
   todayDateStr?: string;
   onBack: () => void;
   onUpdateAppointmentStatus: (appointmentId: number, status: AppointmentStatus, notes?: string) => void;
@@ -73,6 +74,10 @@ interface PatientDetailsViewProps {
   onAddFollowup?: (
     followup: Omit<Followup, 'id'>,
     fallbackPatientInfo?: { patientId: number; dentistId: number }
+  ) => void;
+  onCompleteTreatmentPayment?: (
+    treatmentId: number,
+    paymentMethod: 'UPI' | 'Card' | 'Cash' | 'Bank Transfer'
   ) => void;
 }
 
@@ -94,6 +99,7 @@ export const PatientDetailsView: React.FC<PatientDetailsViewProps> = ({
   treatments,
   prescriptions,
   followups,
+  payments = [],
   todayDateStr = '2026-09-11',
   onBack,
   onUpdateAppointmentStatus,
@@ -104,10 +110,13 @@ export const PatientDetailsView: React.FC<PatientDetailsViewProps> = ({
   onAddTreatment,
   onAddPrescription,
   onAddFollowup,
+  onCompleteTreatmentPayment,
 }) => {
   const [activeTab, setActiveTab] = useState<'overview' | 'appointments' | 'records' | 'treatments' | 'prescriptions' | 'imaging'>('overview');
   const [selectedTimelineMetric, setSelectedTimelineMetric] = useState<'hygiene' | 'periodontal' | 'treatments' | 'visits'>('hygiene');
   const [activeEntryModal, setActiveEntryModal] = useState<'appointment' | 'visit' | 'treatment' | 'prescription' | 'followup' | null>(null);
+  const [settlingTreatmentId, setSettlingTreatmentId] = useState<number | null>(null);
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<'UPI' | 'Card' | 'Cash' | 'Bank Transfer'>('UPI');
 
   // Appointment Form State
   const [apptDate, setApptDate] = useState(todayDateStr);
@@ -802,8 +811,8 @@ export const PatientDetailsView: React.FC<PatientDetailsViewProps> = ({
           {/* RIGHT SECTION (8 cols on lg, 12 on mobile)               */}
           {/* ======================================================== */}
           <div className="lg:col-span-8 space-y-6">
-            {/* Top 4 Health & Clinical Metric Cards */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            {/* Top 3 Health & Clinical Metric Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               {/* Card 1: Total Visits */}
               <div className="bg-white p-4.5 rounded-3xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
                 <div className="flex items-center justify-between text-xs text-slate-500 mb-2">
@@ -864,34 +873,7 @@ export const PatientDetailsView: React.FC<PatientDetailsViewProps> = ({
                 </div>
               </div>
 
-              {/* Card 3: Dental Hygiene Score */}
-              <div className="bg-white p-4.5 rounded-3xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
-                <div className="flex items-center justify-between text-xs text-slate-500 mb-2">
-                  <div className="flex items-center space-x-1.5">
-                    <Smile className="w-3.5 h-3.5 text-slate-400" />
-                    <span className="font-semibold">Plaque Index</span>
-                  </div>
-                  <span
-                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
-                      hygieneScore !== null
-                        ? 'bg-emerald-50 text-emerald-600'
-                        : 'bg-slate-100 text-slate-500'
-                    }`}
-                  >
-                    {hygieneScore !== null ? 'Tracked' : 'Pending Intake'}
-                  </span>
-                </div>
-                <div className="flex items-baseline space-x-1">
-                  <span className="text-2xl font-black text-slate-900 tracking-tight">
-                    {hygieneScore !== null ? `${hygieneScore}%` : 'N/A'}
-                  </span>
-                  <span className="text-xs text-slate-400 font-medium">
-                    {hygieneScore !== null ? 'clean' : 'baseline'}
-                  </span>
-                </div>
-              </div>
-
-              {/* Card 4: Recall Alerts */}
+              {/* Card 3: Recall Alerts */}
               <div className="bg-white p-4.5 rounded-3xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
                 <div className="flex items-center justify-between text-xs text-slate-500 mb-2">
                   <div className="flex items-center space-x-1.5">
@@ -1340,33 +1322,123 @@ export const PatientDetailsView: React.FC<PatientDetailsViewProps> = ({
 
           {patientTreatments.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {patientTreatments.map((t) => (
-                <div
-                  key={t.id}
-                  className="p-4 rounded-2xl border border-slate-200/80 bg-slate-50/50 space-y-2"
-                >
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <h4 className="text-xs font-bold text-slate-900">{t.name}</h4>
-                      <span className="text-[10px] text-slate-400 font-medium">{t.treatmentDate}</span>
+              {patientTreatments.map((t) => {
+                const linkedPayment = payments.find(
+                  (p) => p.treatmentId === t.id && p.status === 'Paid'
+                );
+                const isPaid = t.paymentStatus === 'Paid' || Boolean(linkedPayment);
+                const paidMethod = t.paymentMethod || linkedPayment?.method;
+                const isSettling = settlingTreatmentId === t.id;
+                const canCompleteAndPay =
+                  (t.status === 'In Progress' || t.status === 'Pending') &&
+                  !isPaid &&
+                  Boolean(onCompleteTreatmentPayment);
+
+                return (
+                  <div
+                    key={t.id}
+                    className="p-4 rounded-2xl border border-slate-200/80 bg-slate-50/50 space-y-3"
+                  >
+                    <div className="flex justify-between items-start gap-2">
+                      <div>
+                        <h4 className="text-xs font-bold text-slate-900">{t.name}</h4>
+                        <span className="text-[10px] text-slate-400 font-medium">{t.treatmentDate}</span>
+                      </div>
+                      <span className="text-sm font-black text-slate-900 tabular-nums shrink-0">
+                        ₹{t.cost.toLocaleString()}
+                      </span>
                     </div>
-                    <span className="text-sm font-black text-slate-900">₹{t.cost.toLocaleString()}</span>
+                    <p className="text-xs text-slate-600 line-clamp-2">{t.description}</p>
+                    <div className="flex flex-wrap justify-between items-center gap-2 text-[11px] pt-1">
+                      <span className="px-2 py-0.5 rounded-full font-bold bg-sky-50 text-sky-700 border border-sky-200">
+                        {t.category}
+                      </span>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        {t.status === 'Completed' && isPaid ? (
+                          <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <CheckCircle2 className="w-3 h-3" />
+                            <span>Completed • Paid ({paidMethod || 'Paid'})</span>
+                          </span>
+                        ) : (
+                          <span
+                            className={`inline-flex items-center space-x-1 px-2 py-0.5 rounded-full font-bold ${
+                              t.status === 'Completed'
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                : t.status === 'Pending'
+                                ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                                : 'bg-sky-50 text-blue-700 border border-sky-200'
+                            }`}
+                          >
+                            {t.status === 'Completed' ? (
+                              <CheckCircle2 className="w-3 h-3" />
+                            ) : (
+                              <Clock className="w-3 h-3" />
+                            )}
+                            <span>{t.status}</span>
+                          </span>
+                        )}
+
+                        {canCompleteAndPay && !isSettling && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedPaymentMethod('UPI');
+                              setSettlingTreatmentId(t.id);
+                            }}
+                            className="px-3 py-1 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
+                          >
+                            Complete &amp; Mark Paid
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {isSettling && onCompleteTreatmentPayment && (
+                      <div className="pt-3 border-t border-slate-200/80 space-y-2.5 animate-in fade-in duration-150">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                            Select Payment Method
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setSettlingTreatmentId(null)}
+                            className="text-[11px] font-semibold text-slate-400 hover:text-slate-700 cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-4 gap-1.5">
+                          {(['UPI', 'Card', 'Cash', 'Bank Transfer'] as const).map((method) => (
+                            <button
+                              key={method}
+                              type="button"
+                              onClick={() => setSelectedPaymentMethod(method)}
+                              className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold transition-colors cursor-pointer truncate ${
+                                selectedPaymentMethod === method
+                                  ? 'bg-slate-900 text-white shadow-2xs'
+                                  : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
+                              }`}
+                            >
+                              {method}
+                            </button>
+                          ))}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onCompleteTreatmentPayment(t.id, selectedPaymentMethod);
+                            setSettlingTreatmentId(null);
+                          }}
+                          className="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer tabular-nums"
+                        >
+                          Confirm ₹{t.cost.toLocaleString()} Payment
+                        </button>
+                      </div>
+                    )}
                   </div>
-                  <p className="text-xs text-slate-600 line-clamp-2">{t.description}</p>
-                  <div className="flex justify-between items-center text-[11px] pt-1">
-                    <span className="px-2 py-0.5 rounded-full font-bold bg-sky-50 text-sky-700 border border-sky-200">
-                      {t.category}
-                    </span>
-                    <span
-                      className={`font-bold ${
-                        t.status === 'Completed' ? 'text-emerald-600' : 'text-blue-600'
-                      }`}
-                    >
-                      {t.status}
-                    </span>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           ) : (
             <p className="text-xs text-slate-400 italic py-4">No treatments or procedures recorded yet.</p>
@@ -1737,7 +1809,7 @@ export const PatientDetailsView: React.FC<PatientDetailsViewProps> = ({
                   <input
                     type="number"
                     min="0"
-                    step="50"
+                    step="1"
                     required
                     value={treatmentCost}
                     onChange={(e) => setTreatmentCost(e.target.value)}

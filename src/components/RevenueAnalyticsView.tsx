@@ -801,7 +801,9 @@ export const RevenueAnalyticsView: React.FC<RevenueAnalyticsViewProps> = ({
                   const patient = patients.find((pat) => pat.id === p.patientId);
                   const visit = visits.find((v) => v.id === p.visitId);
                   const dentist = visit ? dentists.find((d) => d.id === visit.dentistId) : null;
-                  const treatment = treatments.find((t) => t.visitId === p.visitId);
+                  const treatment = treatments.find((t) =>
+                    p.treatmentId ? t.id === p.treatmentId : t.visitId === p.visitId
+                  );
 
                   return (
                     <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
@@ -963,8 +965,8 @@ export const RevenueAnalyticsView: React.FC<RevenueAnalyticsViewProps> = ({
                     <label className="block font-semibold text-slate-700 mb-1">Amount (₹) *</label>
                     <input
                       type="number"
-                      min="1"
-                      step="50"
+                      min="0"
+                      step="1"
                       required
                       value={payAmount}
                       onChange={(e) => setPayAmount(e.target.value)}
@@ -995,6 +997,7 @@ export const RevenueAnalyticsView: React.FC<RevenueAnalyticsViewProps> = ({
                       <option value="UPI">UPI</option>
                       <option value="Card">Card</option>
                       <option value="Cash">Cash</option>
+                      <option value="Bank Transfer">Bank Transfer</option>
                       <option value="Net Banking">Net Banking</option>
                     </select>
                   </div>

@@ -3,7 +3,6 @@ import {
   LayoutDashboard,
   Users,
   CalendarCheck,
-  CalendarDays,
   UserCheck,
   ClipboardList,
   Activity,
@@ -19,7 +18,6 @@ export type NavView =
   | 'overview'
   | 'patients'
   | 'appointments'
-  | 'calendar'
   | 'dentists'
   | 'visits'
   | 'treatments'
@@ -49,7 +47,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'overview', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'patients', label: 'Patients', icon: Users },
     { id: 'appointments', label: 'Appointments', icon: CalendarCheck },
-    { id: 'calendar', label: 'Calendar', icon: CalendarDays },
     { id: 'dentists', label: 'Dentists', icon: UserCheck },
     { id: 'visits', label: 'Visits', icon: ClipboardList },
     { id: 'treatments', label: 'Treatments', icon: Activity },

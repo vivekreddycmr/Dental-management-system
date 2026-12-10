@@ -1,26 +1,36 @@
 import React, { useState } from 'react';
-import { Settings, X, Database, Check, RotateCcw, AlertTriangle } from 'lucide-react';
+import { Settings, X, Database, Check, RotateCcw, AlertTriangle, Sparkles } from 'lucide-react';
 
 interface SettingsModalProps {
   onClose: () => void;
   onResetAllData?: () => void;
+  onLoadSampleData?: () => void;
   totalClinicalRecords?: number;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   onClose,
   onResetAllData,
+  onLoadSampleData,
   totalClinicalRecords = 0,
 }) => {
   const [confirmingReset, setConfirmingReset] = useState(false);
-  const [resetDone, setResetDone] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   const handleConfirmReset = () => {
     if (onResetAllData) {
       onResetAllData();
     }
     setConfirmingReset(false);
-    setResetDone(true);
+    setStatusMessage('Demo workspace reset to blank state (doctor profiles preserved).');
+  };
+
+  const handleLoadDemo = () => {
+    if (onLoadSampleData) {
+      onLoadSampleData();
+    }
+    setConfirmingReset(false);
+    setStatusMessage('Indian dental clinic sample dataset loaded across all modules.');
   };
 
   return (
@@ -53,7 +63,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
           <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 space-y-1">
             <span className="font-bold text-slate-800 block">Operatory Dental Chairs</span>
-            <p className="text-slate-500">3 Operatories (General, Endodontic, Orthodontic)</p>
+            <p className="text-slate-500">3 Operatories (Endodontics, Orthodontics, Prosthodontics)</p>
           </div>
 
           <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 space-y-1">
@@ -69,41 +79,27 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <Check className="w-4 h-4 text-emerald-600" />
           </div>
 
-          {onResetAllData && (
-            <div className="p-3.5 rounded-2xl bg-rose-50/60 border border-rose-200/80 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <div>
-                  <span className="font-bold text-rose-900 block">Reset Clinical Data</span>
-                  <p className="text-[11px] text-rose-700/80">
-                    Clears all entered patients, bookings, visits, treatments, prescriptions, recalls, and payments.
-                  </p>
-                </div>
+          {(onResetAllData || onLoadSampleData) && (
+            <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2.5">
+              <div>
+                <span className="font-bold text-slate-900 block">Demo Workspace Controls</span>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Switch cleanly between a blank slate and the Bengaluru dental clinic demo dataset.
+                </p>
               </div>
 
-              {resetDone && (
+              {statusMessage && (
                 <div className="p-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 font-semibold text-[11px] flex items-center space-x-1.5">
-                  <Check className="w-3.5 h-3.5" />
-                  <span>All clinical data has been reset to blank state.</span>
+                  <Check className="w-3.5 h-3.5 shrink-0" />
+                  <span>{statusMessage}</span>
                 </div>
               )}
 
-              {!confirmingReset ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setConfirmingReset(true);
-                    setResetDone(false);
-                  }}
-                  className="w-full py-2 px-3 rounded-xl bg-white hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 font-bold transition-colors flex items-center justify-center space-x-1.5 cursor-pointer"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Reset All Data</span>
-                </button>
-              ) : (
+              {confirmingReset ? (
                 <div className="p-2.5 rounded-xl bg-white border border-rose-200 space-y-2">
                   <p className="text-[11px] font-bold text-rose-800 flex items-center">
                     <AlertTriangle className="w-3.5 h-3.5 mr-1 text-rose-600 shrink-0" />
-                    Confirm clearing all stored clinical records?
+                    Confirm wiping all patient &amp; clinical demo data?
                   </p>
                   <div className="flex items-center justify-end space-x-2">
                     <button
@@ -121,6 +117,33 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       Confirm Reset
                     </button>
                   </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {onLoadSampleData && (
+                    <button
+                      type="button"
+                      onClick={handleLoadDemo}
+                      className="py-2 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold transition-colors flex items-center justify-center space-x-1.5 cursor-pointer shadow-2xs"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>Load Indian Sample Data</span>
+                    </button>
+                  )}
+
+                  {onResetAllData && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConfirmingReset(true);
+                        setStatusMessage(null);
+                      }}
+                      className="py-2 px-3 rounded-xl bg-white hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 font-bold transition-colors flex items-center justify-center space-x-1.5 cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>Reset Demo Data</span>
+                    </button>
+                  )}
                 </div>
               )}
             </div>

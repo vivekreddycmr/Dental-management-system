@@ -127,6 +127,25 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
         setIsSearchOpen(false);
         setIsNotificationsOpen(false);
         setIsProfileOpen(false);
+        return;
+      }
+
+      const target = event.target as HTMLElement | null;
+      const isTypingField =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+        setIsSearchOpen(true);
+      } else if (event.key === '/' && !isTypingField) {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+        setIsSearchOpen(true);
       }
     };
 
@@ -227,45 +246,43 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
 
   return (
     <header className="w-full min-w-0 bg-white border-b border-slate-200/80 sticky top-0 z-30 transition-all shadow-xs box-border">
-      <div className="w-full px-4 sm:px-6 lg:px-7 py-2.5 flex items-center justify-between gap-2 sm:gap-3 lg:gap-4 min-w-0">
-        
+      <div className="w-full flex items-center justify-between gap-4 px-6 py-3.5 min-w-0">
         {/* ======================================================== */}
-        {/* LEFT SECTION: Logo + Title + Subtitle / Breadcrumbs      */}
+        {/* LEFT GROUP: Blue Icon + Title + Breadcrumb               */}
         {/* ======================================================== */}
-        <div className="flex items-center space-x-2.5 sm:space-x-3 shrink-0 min-w-0 max-w-[190px] sm:max-w-[240px] xl:max-w-[280px]">
+        <div className="flex items-center gap-3 min-w-0">
           {onBack ? (
             <button
+              type="button"
               onClick={onBack}
-              className="h-8.5 w-8.5 rounded-xl border border-slate-200/80 bg-white hover:bg-slate-50 flex items-center justify-center text-slate-600 hover:text-slate-900 transition-colors shadow-2xs cursor-pointer shrink-0"
+              className="h-9 w-9 rounded-xl border border-slate-200/80 bg-white hover:bg-slate-50 flex items-center justify-center text-slate-600 hover:text-slate-900 transition-colors shadow-2xs cursor-pointer shrink-0"
               title="Return to previous view"
               aria-label="Back"
             >
               <ChevronLeft className="w-4.5 h-4.5" />
             </button>
           ) : (
-            <div className="h-8.5 w-8.5 rounded-xl bg-gradient-to-tr from-sky-600 to-sky-500 text-white flex items-center justify-center shadow-xs shrink-0">
+            <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-sky-600 to-sky-500 text-white flex items-center justify-center shadow-xs shrink-0">
               <Sparkles className="w-4 h-4" />
             </div>
           )}
 
           <div className="min-w-0">
-            <div className="flex items-center space-x-2">
-              <h1
-                className="text-sm sm:text-base font-bold text-slate-900 tracking-tight leading-tight truncate"
-                title={title}
-              >
-                {title}
-              </h1>
-            </div>
+            <h1
+              className="text-sm sm:text-base font-bold text-slate-900 tracking-tight leading-tight truncate"
+              title={title}
+            >
+              {title}
+            </h1>
 
-            {/* Subtle breadcrumb or clean subtitle */}
             <div className="text-[11px] text-slate-400 font-medium leading-none mt-0.5 truncate">
               {breadcrumbs && breadcrumbs.length > 0 ? (
-                <div className="flex items-center space-x-1.5 truncate">
+                <div className="flex items-center gap-1.5 truncate">
                   {breadcrumbs.map((b, i) => (
                     <React.Fragment key={i}>
                       {b.action ? (
                         <button
+                          type="button"
                           onClick={b.action}
                           className="hover:text-sky-600 transition-colors cursor-pointer truncate"
                         >
@@ -281,101 +298,51 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
                   ))}
                 </div>
               ) : (
-                <span className="truncate">{subtitle || 'DentalCare Pro Practice Management'}</span>
+                <span className="truncate">{subtitle || 'Dashboard / DentalCare Pro'}</span>
               )}
             </div>
           </div>
         </div>
 
         {/* ======================================================== */}
-        {/* CENTER SECTION: Navigation Tabs (No horizontal slider)  */}
+        {/* RIGHT GROUP: Unified Action & Profile Cluster            */}
         {/* ======================================================== */}
-        {tabs && tabs.length > 0 && onTabChange && (
-          <nav
-            aria-label="Dashboard Navigation"
-            className="flex items-center bg-slate-100/80 p-1 rounded-2xl text-xs font-semibold shrink min-w-0 border border-slate-200/50"
-          >
-            {tabs.map((tab) => {
-              const isActive = activeTabId === tab.id;
-              const hasBadge = tab.count !== undefined && tab.count > 0;
-
-              const shortLabel =
-                tab.id === 'overview'
-                  ? 'Overview'
-                  : tab.id === 'schedule'
-                  ? 'Schedule'
-                  : tab.id === 'recalls'
-                  ? 'Recalls'
-                  : tab.id === 'revenue-analytics'
-                  ? 'Revenue'
-                  : tab.id === 'patient-analytics'
-                  ? 'Patients'
-                  : tab.label;
-
-              return (
-                <button
-                  key={tab.id}
-                  onClick={() => onTabChange(tab.id)}
-                  className={`px-2 xl:px-3 py-1.5 rounded-xl transition-all whitespace-nowrap cursor-pointer flex items-center space-x-1 sm:space-x-1.5 shrink-0 ${
-                    isActive
-                      ? 'bg-white text-slate-900 shadow-2xs font-bold border border-slate-200/40'
-                      : 'text-slate-500 hover:text-slate-900 hover:bg-white/50 font-medium'
-                  }`}
-                  title={tab.label}
-                >
-                  <span className="hidden xl:inline">{tab.label}</span>
-                  <span className="xl:hidden">{shortLabel}</span>
-                  {hasBadge && (
-                    <span
-                      className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-                        tab.id === 'recalls'
-                          ? 'bg-rose-50 text-rose-700 border border-rose-200/60'
-                          : isActive
-                          ? 'bg-sky-50 text-sky-700'
-                          : 'bg-slate-200 text-slate-600'
-                      }`}
-                    >
-                      {tab.count}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </nav>
-        )}
-
-        {/* ======================================================== */}
-        {/* SEARCH BAR (Responsive & Flexibly Scalable)              */}
-        {/* ======================================================== */}
-        <div ref={searchRef} className="relative shrink min-w-[120px] sm:min-w-[150px] max-w-[210px] xl:max-w-[250px] flex-1 sm:flex-initial">
-          <div className="relative flex items-center w-full">
-            <Search className="w-3.5 h-3.5 absolute left-3 text-slate-400 pointer-events-none shrink-0" />
-            <input
-              ref={searchInputRef}
-              type="text"
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setIsSearchOpen(true);
-              }}
-              onFocus={() => setIsSearchOpen(true)}
-              placeholder="Search patients, appointments..."
-              className="text-xs pl-8.5 pr-7 py-1.5 bg-slate-50/90 hover:bg-slate-100/60 focus:bg-white border border-slate-200/80 focus:border-sky-400 focus:ring-2 focus:ring-sky-100/80 rounded-xl text-slate-800 placeholder:text-slate-400 w-full transition-all outline-none"
-            />
-            {query && (
-              <button
-                onClick={() => {
-                  setQuery('');
-                  setIsSearchOpen(false);
-                  searchInputRef.current?.focus();
+        <div className="flex items-center gap-3 shrink-0">
+          {/* GLOBAL SEARCH BAR */}
+          <div ref={searchRef} className="relative w-48 sm:w-64 lg:w-72 shrink-0">
+            <div className="flex items-center gap-2 w-full rounded-full bg-slate-50 border border-slate-200/80 px-3 py-1.5 focus-within:bg-white focus-within:border-sky-400 focus-within:ring-2 focus-within:ring-sky-100/80 transition-all">
+              <Search className="w-3.5 h-3.5 text-slate-400 shrink-0 pointer-events-none" />
+              <input
+                ref={searchInputRef}
+                type="text"
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setIsSearchOpen(true);
                 }}
-                className="absolute right-2.5 text-slate-400 hover:text-slate-600 cursor-pointer p-0.5 rounded-md hover:bg-slate-200/50 shrink-0"
-                title="Clear search"
-              >
-                <X className="w-3 h-3" />
-              </button>
-            )}
-          </div>
+                onFocus={() => setIsSearchOpen(true)}
+                placeholder="Search patients, appointments..."
+                className="text-xs bg-transparent text-slate-800 placeholder:text-slate-400 w-full min-w-0 outline-none"
+              />
+              {query ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuery('');
+                    setIsSearchOpen(false);
+                    searchInputRef.current?.focus();
+                  }}
+                  className="text-slate-400 hover:text-slate-600 cursor-pointer p-0.5 rounded-full hover:bg-slate-200/60 shrink-0"
+                  title="Clear search"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              ) : (
+                <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-full bg-white border border-slate-200/80 text-[10px] font-semibold text-slate-400 leading-none shrink-0 pointer-events-none">
+                  ⌘K
+                </kbd>
+              )}
+            </div>
 
           {/* SEARCH RESULTS FLOATING DROPDOWN */}
             {isSearchOpen && query.trim().length > 0 && (
@@ -507,15 +474,12 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
             )}
           </div>
 
-        {/* ======================================================== */}
-        {/* RIGHT SECTION: + New Patient + Notifications + Profile   */}
-        {/* ======================================================== */}
-        <div className="flex items-center space-x-2 sm:space-x-2.5 shrink-0 ml-auto sm:ml-0">
+          {/* PRIMARY ACTION */}
           {onOpenAddPatient && (
             <button
               type="button"
               onClick={onOpenAddPatient}
-              className="bg-sky-600 hover:bg-sky-700 text-white rounded-full px-4 py-2 text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="rounded-full bg-sky-600 hover:bg-sky-700 text-white px-4 py-2 text-xs font-bold shadow-xs flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <UserPlus className="w-3.5 h-3.5 shrink-0" />
               <span>+ New Patient</span>
@@ -525,11 +489,12 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
           {/* NOTIFICATION BELL WITH DROPDOWN */}
           <div ref={notificationsRef} className="relative shrink-0">
             <button
+              type="button"
               onClick={() => {
                 setIsNotificationsOpen(!isNotificationsOpen);
                 setIsProfileOpen(false);
               }}
-              className="h-8.5 w-8.5 rounded-xl border border-slate-200/80 bg-white hover:bg-slate-50 flex items-center justify-center text-slate-500 hover:text-slate-800 transition-colors shadow-2xs relative cursor-pointer"
+              className="h-9 w-9 rounded-full border border-slate-200/80 bg-white hover:bg-slate-50 flex items-center justify-center text-slate-500 hover:text-slate-800 transition-colors shadow-2xs relative cursor-pointer"
               title="Clinical Alerts & Recalls"
               aria-label="Notifications"
             >
@@ -631,17 +596,21 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
             )}
           </div>
 
-          {/* USER PROFILE WITH DROPDOWN */}
+          {/* VERTICAL DIVIDER */}
+          <div className="h-6 w-px bg-slate-200 mx-1 hidden sm:block shrink-0" aria-hidden="true" />
+
+          {/* DOCTOR PROFILE PILL WITH DROPDOWN */}
           <div ref={profileRef} className="relative shrink-0">
             <button
+              type="button"
               onClick={() => {
                 setIsProfileOpen(!isProfileOpen);
                 setIsNotificationsOpen(false);
               }}
-              className="flex items-center space-x-2 p-1 pr-1.5 rounded-xl hover:bg-slate-50 border border-transparent hover:border-slate-200/60 transition-all cursor-pointer group shrink-0 whitespace-nowrap"
+              className="flex items-center gap-2.5 pl-1 pr-2.5 py-1 rounded-full hover:bg-slate-50 border border-transparent hover:border-slate-200/80 transition-all cursor-pointer group shrink-0 whitespace-nowrap"
               aria-label="User Profile"
             >
-              <div className="h-8 w-8 rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white font-bold flex items-center justify-center text-xs shadow-2xs shrink-0">
+              <div className="h-8 w-8 rounded-full bg-gradient-to-br from-sky-500 to-blue-600 text-white font-bold flex items-center justify-center text-xs shadow-2xs shrink-0">
                 {currentUser?.initials || 'AT'}
               </div>
               <div className="text-left hidden sm:block shrink-0 whitespace-nowrap">
@@ -764,7 +733,6 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
             )}
           </div>
         </div>
-
       </div>
 
       {/* User Profile Modal */}
